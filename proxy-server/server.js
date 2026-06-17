@@ -6,7 +6,12 @@ const axios = require('axios');
 
 const app = express();
 
-app.use(cors());
+app.use(cors({
+  origin: [
+    'http://localhost:4200',
+    'https://content-tool-app.netlify.app'
+  ]
+}));
 app.use(express.json());
 
 app.post('/api/claude', async (req, res) => {
