@@ -1,10 +1,19 @@
+
 require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
 const axios = require('axios');
 
+const supabase = require('./services/supabase');
+const { downloadFile } = require('./services/storage.service');
+const { extractText } = require('./services/parser.service');
+const { processDocument } = require('./services/document.service');
+
 const app = express();
+
+
+
 
 app.use(cors({
   origin: [
@@ -37,6 +46,152 @@ app.post('/api/claude', async (req, res) => {
     });
   }
 });
+
+//---------
+/*app.get('/api/test-supabase', async (req, res) => {
+
+  const { data, error } = await supabase
+      .from('documents')
+      .select('*')
+      .limit(1);
+
+  if (error) {
+    return res.status(500).json(error);
+  }
+
+  res.json(data);
+
+});*/
+//------------
+app.get('/api/test-download', async (req, res) => {
+  try {
+    const storagePath =
+        'a4de6bbb-c2b7-450f-8f81-d3186aab9cee/1785062435340_tekst.txt';
+
+    const fileBuffer = await downloadFile(storagePath);
+
+    res.json({
+      success: true,
+      size: fileBuffer.length,
+      text: fileBuffer.toString('utf-8')
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+//-----------
+app.get('/api/test-parse', async (req, res) => {
+  try {
+    const storagePath =
+        'a4de6bbb-c2b7-450f-8f81-d3186aab9cee/1785062435340_tekst.txt';
+
+    const fileBuffer = await downloadFile(storagePath);
+
+    const text = await extractText(fileBuffer, 'txt');
+
+    res.json({
+      success: true,
+      text
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+//----------------
+
+app.get('/api/test-process-documents', async (req, res) => {
+  try {
+
+    const { data, error } = await supabase
+        .from('documents')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(3);
+
+
+    if (error) {
+      throw error;
+    }
+
+
+    const results = [];
+
+    for (const document of data) {
+      const processed = await processDocument(document);
+      results.push(processed);
+    }
+
+
+    res.json({
+      success: true,
+      documents: results
+    });
+
+
+  } catch (error) {
+
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+
+  }
+});
+//-----------
+
+app.post('/api/documents/process/:id', async (req, res) => {
+  try {
+
+    const { id } = req.params;
+
+
+    const { data: document, error } = await supabase
+        .from('documents')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+
+    if (error) {
+      throw error;
+    }
+
+
+    const processedDocument = await processDocument(document);
+
+
+    res.json({
+      success: true,
+      document: processedDocument
+    });
+
+
+  } catch (error) {
+
+    console.error(error);
+
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+
+  }
+});
+//---------------------
 
 const port = process.env.PORT || 3000;
 
