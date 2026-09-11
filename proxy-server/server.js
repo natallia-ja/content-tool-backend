@@ -21,7 +21,7 @@ app.use(cors({
     'https://content-tool-app.netlify.app'
   ]
 }));
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
 app.post('/api/claude', async (req, res) => {
   try {
@@ -41,7 +41,7 @@ app.post('/api/claude', async (req, res) => {
   } catch (error) {
     console.error(error.response?.data || error.message);
 
-    res.status(500).json({
+    res.status(error.response?.status || 500).json({
       error: error.response?.data || error.message,
     });
   }
