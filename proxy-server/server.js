@@ -47,6 +47,99 @@ app.post('/api/claude', async (req, res) => {
   }
 });
 
+
+// Создание задачи генерации изображения
+app.post('/api/image/generate', async (req, res) => {
+  try {
+    const { prompt } = req.body;
+
+    if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Необходимо передать prompt'
+      });
+    }
+
+    const response = await axios.post(
+        'https://api.apipass.dev/api/v1/jobs/createTask',
+        {
+          model: 'google/nano-banana-2',
+          input: {
+            prompt: prompt.trim(),
+            aspect_ratio: '1:1',
+            resolution: '1K',
+            output_format: 'jpg'
+          }
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.APIPASS_API_KEY}`,
+            'Content-Type': 'application/json'
+          }
+        }
+    );
+
+    res.json({
+      success: true,
+      taskId: response.data.data.taskId
+    });
+
+  } catch (error) {
+    console.error('Nano Banana create error:', error.response?.data || error.message);
+
+    res.status(error.response?.status || 500).json({
+      success: false,
+      error: error.response?.data || error.message
+    });
+  }
+});
+
+
+// Проверка статуса генерации изображения
+app.get('/api/image/status/:taskId', async (req, res) => {
+  try {
+    const { taskId } = req.params;
+
+    const response = await axios.get(
+        'https://api.apipass.dev/api/v1/jobs/recordInfo',
+        {
+          params: { taskId },
+          headers: {
+            Authorization: `Bearer ${process.env.APIPASS_API_KEY}`
+          }
+        }
+    );
+
+    const task = response.data.data;
+
+    let imageUrl = null;
+
+    if (task.state === 'success' && task.resultJson) {
+      const result = typeof task.resultJson === 'string'
+          ? JSON.parse(task.resultJson)
+          : task.resultJson;
+
+      imageUrl = result?.resultUrls?.[0] || null;
+    }
+
+    res.json({
+      success: true,
+      state: task.state,
+      imageUrl,
+      error: task.failMsg || null
+    });
+
+  } catch (error) {
+    console.error('Nano Banana status error:', error.response?.data || error.message);
+
+    res.status(error.response?.status || 500).json({
+      success: false,
+      error: error.response?.data || error.message
+    });
+  }
+});
+
+
 //---------
 /*app.get('/api/test-supabase', async (req, res) => {
 
@@ -196,5 +289,5 @@ app.post('/api/documents/process/:id', async (req, res) => {
 const port = process.env.PORT || 3000;
 
 app.listen(port, () => {
-  console.log(`Claude proxy started on port ${port}`);
+  console.log(`Backend server started on port ${port}`);
 });
