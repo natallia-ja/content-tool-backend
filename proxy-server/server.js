@@ -60,6 +60,12 @@ app.post('/api/image/generate', async (req, res) => {
       });
     }
 
+    console.log('APIPASS KEY:', {
+      exists: !!process.env.APIPASS_API_KEY,
+      length: process.env.APIPASS_API_KEY?.length,
+      prefix: process.env.APIPASS_API_KEY?.slice(0, 8)
+    });
+
     const response = await axios.post(
         'https://api.apipass.dev/api/v1/jobs/createTask',
         {
@@ -78,6 +84,8 @@ app.post('/api/image/generate', async (req, res) => {
           }
         }
     );
+
+
 
     res.json({
       success: true,
